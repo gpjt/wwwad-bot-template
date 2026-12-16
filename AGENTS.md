@@ -64,8 +64,6 @@ here.
   stands or walks.
 - **`lib/route.cjs` has no network and no clock**, so it can be tested
   by stepping it. Keep it so.
-- No real brands or people in what the bot says, unless the owner has
-  the right to them.
 - **Every command the owner must run goes in a command block**, not
   only in a sentence.
 - Commit or push only when the owner asks.
