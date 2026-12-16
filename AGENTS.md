@@ -37,10 +37,11 @@ here.
 - **A site's owner decides whether the bot comes in, and under what
   name.** Do not try to join a site that has not listed the bot. The
   name visitors see is the owner's choice and is not set here.
-- **It must be able to say what it is.** Everyone sees the BOT mark;
-  beyond that, someone who asks whether they are talking to a program
-  gets a straight answer. Keep that rule in `answer.cjs` whatever else
-  changes, and its test.
+- **It should be able to say what it is** (a strong recommendation;
+  the owner decides). Everyone sees the BOT mark; beyond that, someone
+  who asks whether they are talking to a program gets a straight
+  answer. Keep that rule in `answer.cjs`, and its test, unless the
+  owner has knowingly chosen otherwise.
 - **Never answer another bot** (`person.bot`), or two bots will talk
   for ever. `bot.cjs` already refuses; do not undo it.
 - **Stay within what the server allows.** A line every two seconds or

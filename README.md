@@ -1,7 +1,8 @@
 # A World-wide WAD bot to start from
 
-[World-wide WAD](https://github.com/gpjt/world-wide-wad) is a small,
-home-made metaverse. Each world is an ordinary web page that draws its
+[World-wide WAD](https://github.com/gpjt/world-wide-wad) is a
+cheap-and-cheerful metaverse: you do not need to be a big company to
+build a world of your own. Each world is an ordinary web page that draws its
 own 3D place, where visitors see each other and chat. A bot is a
 program that is present in one of those places as a person is: it has a
 name, stands or walks somewhere, and hears and says things. Everyone
@@ -60,7 +61,9 @@ it keeps its key, limits what it spends, and says what it is.
 
 If a model answers, three things matter more than they did:
 
-- People must be able to find out that they are talking to one. Keep
+- People should be able to find out that they are talking to one. This
+  is a strong recommendation, and less obvious than it sounds: the BOT
+  mark is easy to miss, and a model will happily play a person. Keep
   the rule in `answer.cjs` that says so when asked.
 - What visitors type now leaves your machine. Say so somewhere they can
   read it, and send no more than the answer needs.
