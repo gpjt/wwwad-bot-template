@@ -62,9 +62,10 @@ it keeps its key, limits what it spends, and says what it is.
 If a model answers, three things matter more than they did:
 
 - People should be able to find out that they are talking to one. This
-  is a strong recommendation, and less obvious than it sounds: the BOT
-  mark is easy to miss, and a model will happily play a person. Keep
-  the rule in `answer.cjs` that says so when asked.
+  is a strong recommendation, and less obvious than it sounds: a site
+  need not draw the BOT mark as plainly as the ones built so far do,
+  and a model will happily play a person. Keep the rule in `answer.cjs`
+  that says so when asked.
 - What visitors type now leaves your machine. Say so somewhere they can
   read it, and send no more than the answer needs.
 - What they type is written by strangers. Treat it as untrusted in
