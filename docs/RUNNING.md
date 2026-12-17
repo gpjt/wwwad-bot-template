@@ -121,11 +121,18 @@ sudo -u wwwad -H bash -c "cd /opt/echo-bot && npm ci --omit=dev"
 
 (Leave out the first line if the user `wwwad` is already there.)
 
-The key, typed or pasted at a prompt that does not show it:
+The key, typed or pasted at a prompt that does not show it. Run this
+line by itself and answer it before going on: pasted together with the
+lines that follow, the prompt can take the next of them as its answer.
+
+```
+read -rs -p "The bot's key: " KEY && echo
+```
+
+Then write it to its file:
 
 ```
 sudo mkdir -p /etc/wwwad
-read -rs -p "The bot's key: " KEY && echo
 echo "WWWAD_BOT_KEY=$KEY" | sudo tee /etc/wwwad/echo-bot.env > /dev/null
 unset KEY
 sudo chown root:wwwad /etc/wwwad/echo-bot.env
@@ -179,10 +186,16 @@ cd ~/echo-bot && npm ci --omit=dev
 ```
 
 (Leave out the first five lines if Node is already there from setting
-up a site.) The key, at a prompt that does not show it:
+up a site.) The key, at a prompt that does not show it. Run this line
+by itself and answer it before going on:
 
 ```
 read -rs -p "The bot's key: " KEY && echo
+```
+
+Then write it to its file:
+
+```
 echo "WWWAD_BOT_KEY=$KEY" > ~/echo-bot.env
 unset KEY
 chmod 600 ~/echo-bot.env

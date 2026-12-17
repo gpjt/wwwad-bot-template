@@ -66,7 +66,9 @@ here.
 - **`lib/route.cjs` has no network and no clock**, so it can be tested
   by stepping it. Keep it so.
 - **Every command the owner must run goes in a command block**, not
-  only in a sentence.
+  only in a sentence. A command that waits for something to be typed
+  (`read`) gets a block to itself: pasted together with the lines after
+  it, it can take the next line as its answer.
 - Commit or push only when the owner asks.
 
 ## Commands
