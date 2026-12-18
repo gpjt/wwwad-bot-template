@@ -14,6 +14,22 @@ Otherwise read the entry and make the change by hand. `answer.cjs`
 and the tests of what it answers are yours, and nothing here will
 replace them.
 
+## 18 December 2026: notes for the template's keeper
+
+From a site made from `gpjt/wwwad-site-template`, whose builder was
+asked late whether notes on the template were being kept, and had kept
+none. Nothing in the bot's code changes.
+
+- **New file, `TEMPLATE-NOTES.md`.** It starts empty. An agent working
+  on a bot writes there, at the time, whatever in the template was
+  wrong, misleading or missing; once the bot is running, it tells the
+  owner, who may send the notes as an issue on this repository. To
+  take it: copy the file, and the three passages of `AGENTS.md` that
+  name it.
+- **Two rules in `AGENTS.md`:** say so before starting if something
+  the owner's brief promised has not arrived; and ask which branch
+  before the first commit.
+
 ## 18 December 2026
 
 From what the first bot made from the template found

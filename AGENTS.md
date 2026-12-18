@@ -19,6 +19,10 @@ was made. It is not this bot's: do not add to it. To see what the
 template has gained since, read its current one (the address is at the
 top of the file).
 
+`TEMPLATE-NOTES.md` goes the other way: notes for whoever keeps the
+template, about what the template got wrong. Its top says what goes in
+it, and "Rules" below says when.
+
 ## What you may change freely, and what you may not
 
 - **Yours to change:** everything here outside `node_modules/`.
@@ -94,7 +98,22 @@ top of the file).
   only in a sentence. A command that waits for something to be typed
   (`read`) gets a block to itself: pasted together with the lines after
   it, it can take the next line as its answer.
-- Commit or push only when the owner asks.
+- **If the owner's brief promises something that has not arrived**
+  (a character sheet, lines to say, a file), say so before you start,
+  and say what you will assume meanwhile.
+- **When the template lets you down, write it in `TEMPLATE-NOTES.md`
+  at the time**: an instruction here, a step in a guide, a test, a
+  tool or a piece of the code that was wrong, misleading or missing.
+  That file goes back to the template's keeper, if the owner chooses,
+  so that the next bot starts from something better. Notes written
+  afterwards from memory are thinner and less sure. Keep out of it
+  every key, and whatever is true only of the owner's own machines,
+  addresses and people.
+- Commit or push only when the owner asks. Before the first commit,
+  ask which branch it should go to. For a bot that one person is
+  building that is usually the main one; a habit of your own, such as
+  a new branch for each piece of work, is not the owner's wish until
+  they say so.
 
 ## Commands
 
@@ -189,3 +208,10 @@ in a command block, say what it should print, and wait to hear what
 happened. Follow the guide; where it says something is untried, tell
 the owner before they rely on it, and correct the guide if a step turns
 out wrong.
+
+When the bot is running where it is meant to, and has been talked to
+there, tell the owner about `TEMPLATE-NOTES.md`: that it is there,
+what you have written in it, and that the template's keeper would be
+glad of it (the file's top says where to send it). Go through it with
+them first for anything of theirs that should not leave. You ask; the
+owner decides, and the owner sends it.

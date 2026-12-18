@@ -185,6 +185,9 @@ position, and decides by itself whether a line was meant for the bot.
 - `test/` its tests, which run it beside people on a real server.
 - `deploy/`, `docs/RUNNING.md` running it for real.
 - `AGENTS.md` for your coding agent. `CLAUDE.md` only points to it.
+- `TEMPLATE-NOTES.md` notes for the template's keeper, kept by your
+  coding agent as it works: what in the template was wrong, misleading
+  or missing. Yours to send or not.
 - `CHANGES.md` what has changed in the template, by date: for seeing
   what a later copy has that yours has not.
 
