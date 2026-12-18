@@ -8,6 +8,6 @@
     "talk": "node tools/talk.cjs"
   },
   "dependencies": {
-    "wwwad-core": "github:gpjt/wwwad-core#d97417328abc508bea553b422aa5859b343858dd84682fb66c0e7917f14e9a77"
+    "wwwad-core": "github:gpjt/wwwad-core#7c75816a84e757c298773c9109560a41c5beec475d038454c15d0ed27edf85df"
   }
 }

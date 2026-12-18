@@ -14,6 +14,11 @@ This file is for any coding agent. If the owner gives you a rule for
 this project, or you learn something the next agent will need, add it
 here.
 
+`CHANGES.md` is the template's own history, as it stood when this copy
+was made. It is not this bot's: do not add to it. To see what the
+template has gained since, read its current one (the address is at the
+top of the file).
+
 ## What you may change freely, and what you may not
 
 - **Yours to change:** everything here outside `node_modules/`.
@@ -69,18 +74,20 @@ here.
   walks, check it against the site as `docs/PLACING.md` says, and look
   at it in the site's page. The bot's own tests cannot see walls.
 - **Nothing about the bot belongs in a site's repository**, and
-  nothing of a site's belongs here except the numbers for where the bot
-  stands or walks.
+  nothing of a site's belongs here except numbers read off it: where
+  the bot stands or walks, and the edges of its room if it is taught
+  them.
 - **A site must not need to know this bot.** Its owner lists a name and
   a key on the server, and nothing else changes there: no edit to the
   site's code, no rebuild, no redeploy. Anyone may be given a name and
   a key and run a bot of their own. So never propose a change to a
   site that makes it recognise this bot, by its name, its colour or
   where it stands, to draw it specially or treat it differently. The
-  bot looks as that site draws any visitor, marked BOT; it chooses a
-  colour and a spot, and that is all. If the owner wants more than
-  that, it is a question for the site's owner about every bot, not
-  this one.
+  bot looks as that site draws visitors, marked BOT; it chooses a
+  colour and a spot, and that is all. A site may treat bots as a kind
+  (a figure of their own for all of them, say), and that is welcome:
+  if the owner wants more than a colour gives, it is a question for
+  the site's owner about every bot, not this one.
 - **`lib/route.cjs` has no network and no clock**, so it can be tested
   by stepping it. Keep it so.
 - **Every command the owner must run goes in a command block**, not
@@ -116,7 +123,9 @@ printf 'hello\nEcho, what are you?\n' | npm run -s talk
   given; `run(o, { log, now, reply, gone, patience })` connects, joins,
   walks if there is a route, and says the answers in turn; `kind(err)`
   is what the log says of an error. Tests pass their own `log`, clock,
-  `reply` and `gone`, and a shorter `patience`.
+  `reply` and `gone`, and a shorter `patience`. What `run` returns:
+  `close()`, `net` (core's client), `feet` (the walker, or null) and
+  `busy` (true while it has heard something it has not yet answered).
 - `answer.cjs`: `answer(heard)` returns a string, or null to say
   nothing, or a promise of either. `heard` is `{ text, from, id,
   named, name }`. It may also export `left(id)`, which `bot.cjs` calls

@@ -19,12 +19,15 @@ name and a key on the site's server, and that is all a bot needs
 there: no change to the site's code, no rebuild, no redeploy. So you
 can run a bot in somebody else's site, given a name and a key by its
 owner, and they can let yours in without touching their place. It
-also means that a bot looks as that site draws any visitor, with the
-BOT mark, which the server sees to. It chooses its colour and where it
+also means that a bot looks as that site draws visitors, with the BOT
+mark, which the server sees to. It chooses its colour and where it
 stands, and that is all (in a site where a visitor's colour picks a
-character, the bot's colour does too). Do not plan on a site drawing
-your bot specially, or behaving differently because it is yours: the
-bot knows where the bar is, and the bar knows nothing of the bot.
+character, the bot's colour does too). A site may well treat bots as
+a kind, and draw all of them differently from people: that is the
+site's choice, and welcome. What it should not do is know yours from
+another. Do not plan on a site drawing your bot specially, or
+behaving differently because it is yours: the bot knows where the bar
+is, and the bar knows nothing of the bot.
 
 You will almost certainly build with a coding agent. `AGENTS.md` is
 written for it, whichever one you use.
@@ -150,6 +153,23 @@ and move.
   whatever you pass it to, and treat what a model makes of it as
   untrusted too.
 
+## Things it does not do, that yours might
+
+Neither of these is built in, and nothing stands in the way of
+either: `heard` in `bot.cjs` is given each speaker's name and
+position, and decides by itself whether a line was meant for the bot.
+
+- **Answer to more than its whole name.** A bot the owner called "Bert
+  Shortmeasure" does not answer to "Bert". `heard` looks for one name;
+  it could look for several. Mind short ones that are also ordinary
+  words.
+- **Hear only inside its room.** Distance is a straight line, so a bot
+  against a wall answers people on the other side of it. A bot that
+  stands in a room can be given the room's edges, as numbers read off
+  the site's position readout like its own spot, and pass over anyone
+  outside them. It cannot learn a site's walls for itself: no site
+  publishes them, and the server knows of none.
+
 ## What is here
 
 - `bot.cjs` the bot: its settings, who it takes to be speaking to it,
@@ -165,6 +185,8 @@ and move.
 - `test/` its tests, which run it beside people on a real server.
 - `deploy/`, `docs/RUNNING.md` running it for real.
 - `AGENTS.md` for your coding agent. `CLAUDE.md` only points to it.
+- `CHANGES.md` what has changed in the template, by date: for seeing
+  what a later copy has that yours has not.
 
 The bot talks to a site through
 [`wwwad-core`](https://github.com/gpjt/wwwad-core), pinned to a commit
