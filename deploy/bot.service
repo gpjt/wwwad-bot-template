@@ -23,7 +23,10 @@ ExecStart=/usr/bin/node bot.cjs --url wss://courtyard.example.org/ws --at 5,1.5,
 Restart=always
 RestartSec=5
 
-# It needs to read its own files and nothing else.
+# It needs to read its own files and nothing else. A bot that must keep something between runs has
+# nowhere to write under these settings: give it a folder with a line like the one below, which makes
+# /var/lib/echo-bot and passes its path to the bot as STATE_DIRECTORY. See docs/RUNNING.md.
+#StateDirectory=echo-bot
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

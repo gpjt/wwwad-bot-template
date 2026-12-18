@@ -93,3 +93,14 @@ round yourself, and then watch the bot do it.
 
 Whatever the checks say, run the bot in the site and watch it
 (`docs/RUNNING.md`). A bot half inside a pillar passes every test here.
+
+Look from where a visitor will stand to talk to it, not only from
+where you happened to walk in. One bot's first spot behind a bar put a
+beer pump in front of its face, which nothing but looking from the
+customers' side would have shown.
+
+**The bot hears through walls.** It takes anyone within `--near`
+metres as speaking to it, in a straight line. Placed against a wall,
+it will answer people in the next room or out in the street. Move it,
+make `--near` smaller, or teach `heard` in `bot.cjs` the edges of its
+room: the comment there says where.

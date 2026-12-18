@@ -14,6 +14,18 @@ spot, or walks a fixed round, and repeats what is said to it: say
 What it answers is one small file, `answer.cjs`, and that is the place
 to start changing it.
 
+**A site knows nothing about any one bot.** Its owner lists the bot's
+name and a key on the site's server, and that is all a bot needs
+there: no change to the site's code, no rebuild, no redeploy. So you
+can run a bot in somebody else's site, given a name and a key by its
+owner, and they can let yours in without touching their place. It
+also means that a bot looks as that site draws any visitor, with the
+BOT mark, which the server sees to. It chooses its colour and where it
+stands, and that is all (in a site where a visitor's colour picks a
+character, the bot's colour does too). Do not plan on a site drawing
+your bot specially, or behaving differently because it is yours: the
+bot knows where the bar is, and the bar knows nothing of the bot.
+
 You will almost certainly build with a coding agent. `AGENTS.md` is
 written for it, whichever one you use.
 
@@ -59,17 +71,84 @@ a language model, a database, a game. Nothing else needs to change.
 way, a noodle cook who answers with a language model; read it for how
 it keeps its key, limits what it spends, and says what it is.
 
-If a model answers, three things matter more than they did:
+What `bot.cjs` does for you, once answers take time:
 
-- People should be able to find out that they are talking to one. This
-  is a strong recommendation, and less obvious than it sounds: a site
-  need not draw the BOT mark as plainly as the ones built so far do,
-  and a model will happily play a person. Keep the rule in `answer.cjs`
-  that says so when asked.
-- What visitors type now leaves your machine. Say so somewhere they can
-  read it, and send no more than the answer needs.
+- **Answers come out in the order the lines went in.** If three lines
+  arrive close together it asks for all three answers at once, and
+  says them in the order they were heard, however long each took.
+- **An answer has twenty seconds.** After that it is given up, so that
+  one call that hangs does not hold up everybody behind it. The call
+  itself is not stopped: give whatever you call a time limit of its
+  own, shorter than that.
+- **Nobody is answered after they have left.**
+- **Past five lines waiting, new ones are dropped**, not saved up.
+- **An error is logged by its kind only** (`TypeError`, `Error
+  ETIMEDOUT`, `APIError 429`), never its message: a service's error
+  can quote what it was sent, and the log holds nothing anyone said.
+
+What is left to you, in `answer.cjs`:
+
+- **Who is speaking.** `heard.from` is a name, and two visitors can
+  choose the same one. `heard.id` is one visitor for as long as they
+  are here. Keep a conversation, or a count of what someone has asked,
+  under that, and export `left` to forget it when they go:
+
+  ```js
+  const talks = new Map();                           // what has been said with each visitor, by heard.id
+  async function answer(heard) {
+    const talk = talks.get(heard.id) || [];
+    talks.set(heard.id, talk);
+    // ... work out what to say from heard.text and talk, and add both to talk ...
+  }
+  function left(id) { talks.delete(id); }            // bot.cjs calls this when they leave, and for everyone if the connection drops
+  module.exports = { answer, left };
+  ```
+
+  The id is new each time someone arrives. It is not who they are, and
+  nothing kept under it should outlast their visit.
+- **How much it may cost.** Up to five answers may be asked for at
+  once, and anyone can stand beside the bot and talk all day. Decide
+  what you will spend before the first call, not after: a limit for
+  each visitor, a limit for the day that survives a restart, and one
+  call at a time if a call costs money or must see the answer before
+  it. One at a time is a few lines:
+
+  ```js
+  let last = Promise.resolve();
+  function oneAtATime(work) {                        // runs `work` when everything given before it has finished, well or badly
+    const mine = last.then(work, work);
+    last = mine.catch(() => {});
+    return mine;
+  }
+  ```
+
+  A bot that cannot afford an answer should still say something
+  scripted.
+- **Test it as a conversation.** Give the tests a stand-in for the
+  model, a clock and a source of chance that you control, and run
+  several turns: the same visitor twice, two visitors at once, the
+  turn after a limit is reached. Then talk to the real one with `npm
+  run talk`, and start with ordinary small talk before trying to trick
+  it. A character asked about its day will tell everything its prompt
+  says about it. What it must not tell, leave out of the prompt.
+
+Three things that matter more once a model answers. All three are
+recommendations: yours to decide, with the site's owner. What the
+server enforces is less, and is the same for every bot: the name the
+owner gave, the BOT mark, and the limits on how fast anyone may talk
+and move.
+
+- People should be able to find out that they are talking to a
+  program. Everyone sees the BOT mark, and beyond that someone who
+  asks should get a straight answer. That is less obvious than it
+  sounds: a site need not draw the mark as plainly as the ones built
+  so far do, and a model will happily play a person. Keep the rule in
+  `answer.cjs` that says so when asked.
+- What visitors type now leaves your machine. Send no more than the
+  answer needs, and consider saying so somewhere they can read it.
 - What they type is written by strangers. Treat it as untrusted in
-  whatever you pass it to.
+  whatever you pass it to, and treat what a model makes of it as
+  untrusted too.
 
 ## What is here
 

@@ -55,7 +55,15 @@ here.
   language model, treat what comes back as untrusted too.
 - **The log holds no names and nothing anyone said.** Keep it so. If
   the owner wants conversations kept, that is a decision for them to
-  make knowingly, and visitors should be told.
+  make knowingly, and visitors should be told. An error's message
+  counts: a service that fails may quote what it was sent, so
+  `bot.cjs` logs only the kind of error (`kind` there). Do not log
+  `err.message` from anything a visitor's words were passed to.
+- **Another key is another secret, kept apart.** If the bot gets a key
+  for a model, it goes in the bot's own file of settings beside
+  `WWWAD_BOT_KEY`, and that file is then no longer something to copy
+  or show whole: the guide's commands pick out the one line they need.
+  Keep them that way.
 - **The server knows nothing of walls.** It will let the bot stand
   inside one or walk through it. After changing where the bot stands or
   walks, check it against the site as `docs/PLACING.md` says, and look
@@ -63,6 +71,16 @@ here.
 - **Nothing about the bot belongs in a site's repository**, and
   nothing of a site's belongs here except the numbers for where the bot
   stands or walks.
+- **A site must not need to know this bot.** Its owner lists a name and
+  a key on the server, and nothing else changes there: no edit to the
+  site's code, no rebuild, no redeploy. Anyone may be given a name and
+  a key and run a bot of their own. So never propose a change to a
+  site that makes it recognise this bot, by its name, its colour or
+  where it stands, to draw it specially or treat it differently. The
+  bot looks as that site draws any visitor, marked BOT; it chooses a
+  colour and a spot, and that is all. If the owner wants more than
+  that, it is a question for the site's owner about every bot, not
+  this one.
 - **`lib/route.cjs` has no network and no clock**, so it can be tested
   by stepping it. Keep it so.
 - **Every command the owner must run goes in a command block**, not
@@ -95,11 +113,14 @@ printf 'hello\nEcho, what are you?\n' | npm run -s talk
 - `bot.cjs`: `settings(argv, env)` reads the command line and takes
   the key from the environment; `heard(me, person, text, o)` decides
   whether a line was said to the bot and returns what `answer` is
-  given; `run(o, { log, now, reply })` connects, joins, walks if there
-  is a route, and says the answers in turn. Tests pass their own `log`,
-  clock and `reply`.
+  given; `run(o, { log, now, reply, gone, patience })` connects, joins,
+  walks if there is a route, and says the answers in turn; `kind(err)`
+  is what the log says of an error. Tests pass their own `log`, clock,
+  `reply` and `gone`, and a shorter `patience`.
 - `answer.cjs`: `answer(heard)` returns a string, or null to say
-  nothing, or a promise of either.
+  nothing, or a promise of either. `heard` is `{ text, from, id,
+  named, name }`. It may also export `left(id)`, which `bot.cjs` calls
+  when that visitor leaves.
 - `lib/route.cjs`: `walker(route)` with `step(seconds)`, `restart()`,
   `hold(seconds, look)`, and `p`, `yaw`, `at`, `standing`.
 - Positions are `[x, y, z]` in the site's metres; `y` is up. A yaw is
@@ -120,9 +141,33 @@ printf 'hello\nEcho, what are you?\n' | npm run -s talk
   decides a line was meant for it.
 - **Two people's lines can reach the bot in either order.** Tests must
   not assume otherwise.
-- **An answer that takes long** (a model) arrives after the speaker
-  may have walked off or others have spoken. The bot drops answers
-  beyond five waiting; think about what a late answer should look like.
+- **An answer that takes long** (a model) arrives after others have
+  spoken, and perhaps after the speaker has gone. `bot.cjs` says
+  answers in the order their lines were heard, gives one up after
+  twenty seconds, says nothing to someone who has left, and drops
+  lines beyond five waiting. It still asks for up to five answers at
+  once: if each costs money, or must see the one before, queue them in
+  `answer.cjs` (`README.md`, "Giving it a mind").
+- **A name is not a person.** Two visitors can have the same name.
+  Whatever the bot remembers about someone goes under `heard.id`, and
+  is forgotten in `left(id)`. The id lasts one visit: it is not an
+  identity, and nothing kept under it should be written to disk.
+- **Distance takes no account of walls**, and the bot answers only to
+  its whole name. A bot in a room hears someone standing just outside
+  it, and "Bert Shortmeasure" does not answer to "Bert". Both are in
+  `heard` in `bot.cjs`, whose comment says where to change them.
+- **The rule for "what are you?" is easy to make too eager.** A word
+  such as "real" turns up in ordinary talk ("Is that real ale?"). The
+  test of what it answers has lines of both kinds: add to both when
+  the rule changes.
+- **`npm run talk` with lines piped in says them one at a time**, each
+  after the answer to the one before, and stops when the last is
+  answered.
+- **A service that is running has not necessarily been let in.** Only
+  the log's "is standing at" or "is walking" line shows that. And the
+  service file as it comes lets the bot write nowhere: a bot that
+  keeps anything on disk (a count of what it has spent, say) needs
+  `StateDirectory=` (`deploy/bot.service`).
 - **`--at` and the route's `y`** are where the bot's feet are. On a
   raised floor that is the floor's height, as the site's position
   readout gives it.

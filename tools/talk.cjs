@@ -42,8 +42,20 @@ const { settings, run } = require('../bot.cjs');
   you.on('welcome', () => {
     console.log('You are standing beside ' + mine.name + ' in ' + place.name + '. Type a line and press Enter; Ctrl-C to stop.');
     const lines = readline.createInterface({ input: process.stdin });
-    lines.on('line', (line) => { if (line.trim()) you.say(line); });
-    lines.on('close', () => setTimeout(stop, 3000));         // the end of piped input: give the bot time to answer the last line
+    // Your lines are said one at a time. The next waits until the bot has answered the last, or has had time to if it
+    // answers nothing: so lines that are piped in read as a conversation, and the server refuses none as said too fast.
+    const typed = [];
+    let lastSaid = 0, lastBusy = 0, ended = 0;
+    const turn = setInterval(() => {
+      const t = Date.now();
+      if (bot.busy) lastBusy = t;
+      const quiet = t - lastSaid >= 2500 && t - lastBusy >= 500;       // the server takes a line every two seconds, and an answer takes a moment to arrive
+      if (!quiet && !(ended && t - ended > 60000)) return;             // after the end of piped input, a bot that never answers is not waited for for ever
+      if (typed.length) { you.say(typed.shift()); lastSaid = t; if (ended) ended = t; }
+      else if (ended) { clearInterval(turn); stop(); }
+    }, 100);
+    lines.on('line', (line) => { if (line.trim()) typed.push(line); });
+    lines.on('close', () => { ended = Date.now(); });        // the end of piped input: stop once every line has been said and answered
   });
   process.on('SIGINT', stop);
 })().catch((err) => { console.error('talk: ' + err.message); process.exit(1); });

@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { settings, heard, run } = require('../bot.cjs');
+const { settings, heard, kind, run } = require('../bot.cjs');
 const { answer, AM_A_BOT } = require('../answer.cjs');
 const { walker, check, facing, between } = require('../lib/route.cjs');
 const { wwwadConnect } = require('wwwad-core/client/wwwad.js');
@@ -17,7 +17,7 @@ const PLACE = path.join(path.dirname(require.resolve('wwwad-core/test/server.cjs
 const KEY = 'a-key-for-the-bot-in-its-own-tests-long-enough';
 const AT = [2, 0, 50];
 const O = { near: 3, hail: 12 };
-const person = (name, p, more) => ({ appearance: { name, colour: '#2ee6ff' }, p, ...more });
+const person = (name, p, more) => ({ id: 7, appearance: { name, colour: '#2ee6ff' }, p, ...more });
 const next = (net, type, accept = () => true, ms = 8000) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => reject(new Error('no "' + type + '" event within ' + ms + ' ms')), ms);
   net.on(type, (data) => { if (accept(data)) { clearTimeout(timer); resolve(data); } });
@@ -41,24 +41,37 @@ async function people(server, t, spots) {
 
 test('what counts as said to it: anyone near, or its name from within hailing distance, and never a bot', () => {
   const me = { name: 'Echo', p: AT };
-  assert.deepEqual(heard(me, person('Ada', [3, 0, 51]), 'hello', O), { text: 'hello', from: 'Ada', named: false }, 'someone standing near');
+  assert.deepEqual(heard(me, person('Ada', [3, 0, 51]), 'hello', O), { text: 'hello', from: 'Ada', named: false, id: 7 }, 'someone standing near, and which of the people present they are');
   assert.equal(heard(me, person('Ada', [10, 0, 50]), 'hello', O), null, 'eight metres off, and not by name');
-  assert.deepEqual(heard(me, person('Ada', [10, 0, 50]), 'Echo, are you there?', O), { text: 'are you there?', from: 'Ada', named: true }, 'by name, from within hail; the name is taken off the front');
+  assert.deepEqual(heard(me, person('Ada', [10, 0, 50]), 'Echo, are you there?', O), { text: 'are you there?', from: 'Ada', named: true, id: 7 }, 'by name, from within hail; the name is taken off the front');
   assert.deepEqual(heard(me, person('Ada', [10, 0, 50]), 'are you there, echo?', O).text, 'are you there, echo?', 'the name anywhere in the line, whatever the case');
   assert.equal(heard(me, person('Ada', [40, 0, 50]), 'Echo, are you there?', O), null, 'by name, but from much too far');
   assert.equal(heard(me, person('Ada', [10, 0, 50]), 'Echoes are odd', O), null, 'a word that only begins with its name is not its name');
-  assert.deepEqual(heard(me, person('Ada', [3, 0, 51]), 'Echo!', O), { text: '', from: 'Ada', named: true }, 'its name alone: heard, with nothing after it');
+  assert.deepEqual(heard(me, person('Ada', [3, 0, 51]), 'Echo!', O), { text: '', from: 'Ada', named: true, id: 7 }, 'its name alone: heard, with nothing after it');
   assert.equal(heard(me, person('Other', [2, 0, 50], { bot: true }), 'Echo, hello', O), null, 'never another bot, however near');
   assert.equal(heard(me, person('Ada', [2, 9, 50]), 'hello', O), null, 'height counts: someone on a floor above is not near');
-  assert.deepEqual(heard(me, person('A‮dA', [2, 0, 50]), '  two\nlines  ', O), { text: 'two lines', from: 'AdA', named: false }, 'names and words are cleaned');
+  assert.deepEqual(heard(me, person('A‮dA', [2, 0, 50]), '  two\nlines  ', O), { text: 'two lines', from: 'AdA', named: false, id: 7 }, 'names and words are cleaned');
   assert.equal(heard(me, person('Ada', [2, 0, 50]), 'x'.repeat(400), O).text.length, 280, 'and cut to the length of a line');
 });
 
 test('what it answers: an echo, nothing to its name alone, and what it is when asked', () => {
   assert.equal(answer({ text: 'one bowl of ramen, please', from: 'Ada', named: false, name: 'Echo' }), 'Ada: one bowl of ramen, please');
   assert.equal(answer({ text: '', from: 'Ada', named: true, name: 'Echo' }), null);
-  assert.equal(answer({ text: 'are you a real person?', from: 'Ada', named: true, name: 'Echo' }), AM_A_BOT);
   assert.ok(AM_A_BOT.length <= 280);
+  // It says what it is to someone who asks, and asking is a question about it, not a word in passing.
+  const to = (text) => answer({ text, from: 'Ada', named: true, name: 'Echo' });
+  for (const asks of ['are you a real person?', 'Are you a bot?', 'what are you?', 'who are you', 'r u human', 'am I talking to a machine?', 'is this an AI?']) assert.equal(to(asks), AM_A_BOT, asks);
+  for (const not of ['Is that real ale?', 'what are you selling?', 'a person could get lost in this machine room', 'who are you waiting for?']) assert.equal(to(not), 'Ada: ' + not, not);
+});
+
+test('what the log says of an error is its kind, and never its message, which may quote a visitor', () => {
+  assert.equal(kind(new Error('the model refused: "Ada said my card number is 1234"')), 'Error');
+  assert.equal(kind(new TypeError('x')), 'TypeError');
+  assert.equal(kind(Object.assign(new Error('x'), { code: 'ETIMEDOUT' })), 'Error ETIMEDOUT');
+  assert.equal(kind(Object.assign(new Error('x'), { name: 'APIError', status: 429 })), 'APIError 429');
+  assert.equal(kind(Object.assign(new Error('x'), { name: 'Ada said hello', code: 'what Ada said', status: 'hello' })), 'error', 'a name or a code that is not one word is left out');
+  assert.equal(kind('just a string'), 'error');
+  assert.equal(kind(null), 'error');
 });
 
 test('its settings come from the command line, and its key from the environment only', () => {
@@ -153,15 +166,87 @@ test('standing, beside people on a real server: it joins under its owner\'s name
 test('an answer may take time, and one that fails is logged and nothing is said', async (t) => {
   const server = await startServer({ place: PLACE, bots: { Echo: KEY } });
   const log = [];
-  const slow = async (line) => { await pause(300); if (line.text === 'break') throw new Error('the answering failed'); return 'after a while: ' + line.text; };
+  const slow = async (line) => { await pause(300); if (line.text === 'break my secret') throw new Error('the service refused: "break my secret"'); return 'after a while: ' + line.text; };
   const bot = run(settings(['--url', server.ws, '--at', AT.join(',')], { WWWAD_BOT_KEY: KEY }), { log: (line) => log.push(line), reply: slow });
   t.after(async () => { bot.close(); await server.stop(); });
   const { Ben: ben } = await people(server, t, { Ben: [3, 0, 51] });
   await present(ben, 'Echo');
   const reply = next(ben, 'say', (s) => s.person.bot);
-  ben.say('break'); ben.say('hello');
+  ben.say('break my secret'); ben.say('hello');
   assert.equal((await reply).text, 'after a while: hello');
-  assert.ok(log.includes('could not work out an answer: the answering failed'), log.join(' | '));
+  assert.ok(log.includes('could not work out an answer: Error'), log.join(' | '));
+  assert.ok(!/secret|Ben/.test(log.join(' ')), 'the error\'s own words, which quote what was said, are not in the log');
+});
+
+test('answers are said in the order their lines were heard, however long each takes, and one that takes too long is given up', async (t) => {
+  const server = await startServer({ place: PLACE, bots: { Echo: KEY } });
+  const log = [], asked = [];
+  const took = { first: 900, second: 50, last: 50 };       // how long each answer takes: the second is ready long before the first, and "never" never is
+  const reply = async (line) => { asked.push(line.text); await (line.text === 'never' ? new Promise(() => {}) : pause(took[line.text])); return 'to ' + line.text; };
+  const bot = run(settings(['--url', server.ws, '--at', AT.join(',')], { WWWAD_BOT_KEY: KEY }), { log: (line) => log.push(line), reply, patience: 1500 });
+  t.after(async () => { bot.close(); await server.stop(); });
+  const { Ben: ben } = await people(server, t, { Ben: [3, 0, 51] });
+  await present(ben, 'Echo');
+  const said = [];
+  ben.on('say', (s) => { if (s.person.bot) said.push(s.text); });
+  ben.say('first'); ben.say('second');
+  for (let i = 0; i < 80 && said.length < 2; i++) await pause(100);
+  assert.deepEqual(asked, ['first', 'second'], 'both were asked for at once: the second did not wait for the first');
+  assert.deepEqual(said, ['to first', 'to second'], 'and they are said in the order they were asked');
+  ben.say('never'); ben.say('last');
+  assert.equal(bot.busy, false, 'nothing is waiting until the lines arrive');
+  for (let i = 0; i < 80 && said.length < 3; i++) await pause(100);
+  assert.deepEqual(said, ['to first', 'to second', 'to last'], 'an answer that never comes holds the next up only for as long as the bot\'s patience');
+  assert.ok(log.includes('could not work out an answer: TookTooLong'), log.join(' | '));
+  assert.equal(bot.busy, false);
+});
+
+test('someone who leaves while their answer is being worked out is not answered, and answer.cjs is told who left', async (t) => {
+  const server = await startServer({ place: PLACE, bots: { Echo: KEY } });
+  const open = [], gone = [], ids = new Set();
+  const reply = (line) => new Promise((resolve) => { ids.add(line.id); open.push({ line, resolve }); });      // held open until the test lets it go
+  const bot = run(settings(['--url', server.ws, '--at', AT.join(',')], { WWWAD_BOT_KEY: KEY }), { log: () => {}, reply, gone: (id) => gone.push(id) });
+  t.after(async () => { bot.close(); await server.stop(); });
+  // Two visitors who have chosen the same name, both beside the bot, and a third who only listens.
+  const nets = await people(server, t, { Ada: [3, 0, 51], Cy: [1, 0, 51] });
+  nets.Ben = wwwadConnect({ url: server.ws, headers: { Cookie: await server.cookieFor('ben@example.com') } });
+  t.after(() => nets.Ben.close());
+  const joined = next(nets.Ben, 'welcome'); nets.Ben.enter({ name: 'Ada', colour: '#2ee6ff' }, { p: [2, 0, 51], yaw: 0 }); await joined;
+  await present(nets.Cy, 'Echo');
+  const said = [];
+  nets.Cy.on('say', (s) => { if (s.person.bot) said.push(s.text); });
+  nets.Ada.say('a pint, please'); await pause(300);
+  nets.Ben.say('and one for me');
+  for (let i = 0; i < 50 && open.length < 2; i++) await pause(100);
+  assert.equal(open.length, 2, 'both lines are with the bot, and neither is answered yet');
+  assert.deepEqual(open.map((o) => o.line.from), ['Ada', 'Ada'], 'the two have the same name');
+  assert.equal(ids.size, 2, 'and each has an id of their own');
+  const adaId = open[0].line.id;
+  gone.length = 0;                                           // (when the bot itself joined, it was told that everyone it had been watching "left")
+  nets.Ada.close();                                          // Ada walks out while her pint is being poured
+  for (let i = 0; i < 50 && !gone.includes(adaId); i++) await pause(100);
+  assert.deepEqual(gone, [adaId], 'answer.cjs is told that she left, and nobody else');
+  open[0].resolve('here is your pint'); open[1].resolve('and yours');
+  for (let i = 0; i < 50 && said.length < 1; i++) await pause(100);
+  await pause(2600);                                         // long enough for a second line to have been said, if there were one
+  assert.deepEqual(said, ['and yours'], 'only the one who stayed is answered');
+});
+
+test('a queued answer is not said if the one it is for leaves before its turn', async (t) => {
+  const server = await startServer({ place: PLACE, bots: { Echo: KEY } });
+  const bot = run(settings(['--url', server.ws, '--at', AT.join(',')], { WWWAD_BOT_KEY: KEY }), { log: () => {}, reply: (line) => 'to ' + line.text });
+  t.after(async () => { bot.close(); await server.stop(); });
+  const nets = await people(server, t, { Ada: [3, 0, 51], Ben: [2, 0, 51], Cy: [1, 0, 51] });
+  await present(nets.Cy, 'Echo');
+  const said = [];
+  nets.Cy.on('say', (s) => { if (s.person.bot) said.push(s.text); });
+  nets.Ben.say('one'); await pause(300);                     // answered at once; whatever comes next must wait two seconds for its turn
+  nets.Ada.say('two'); nets.Ben.say('three'); await pause(300);
+  assert.equal(bot.busy, true, 'the answers to two and three are ready, and waiting their turn');
+  nets.Ada.close();
+  for (let i = 0; i < 60 && said.length < 2; i++) await pause(100);
+  await pause(2600);
+  assert.deepEqual(said, ['to one', 'to three'], 'the answer waiting for Ada is dropped when she leaves');
 });
 
 test('walking, beside people on a real server: it is seen to walk its round, and stops for those who speak to it', async (t) => {

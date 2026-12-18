@@ -14,6 +14,16 @@ two other bots (`gpjt/ivo-bot`, `gpjt/flavio-bot`) on their owner's
 machine, under different names; as written here they have not been
 run. **Nothing in the PythonAnywhere section has been run.**
 
+On 17 December 2026 a bot made from this template
+(`gpjt/bert-shortmeasure-bot`) was taken through way 2, with the site
+on one machine and the bot on another, and way 4a, on the machine that
+runs its site, by a guide of its own made from this one. What that
+showed was worked in here the next day: the commands that pick out the
+bot's key, the list that is added to and not replaced, the two
+machines, the log read after a pause, and the folder for a bot that
+keeps something. Those passages are new and, as written here, have
+not been run, except where they say so.
+
 ## The key
 
 A site lets a bot in by a key: a long random string that the bot sends
@@ -34,6 +44,13 @@ echo "WWWAD_BOT_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toS
 chmod 600 ~/.config/wwwad/echo-bot.env
 ```
 
+If the bot comes to need another key, for a language model say, it
+goes in this file too, on a line of its own. The file is then two
+secrets, and only one of them is the site's business: the commands
+below pick out the bot's key and leave every other line where it is.
+Do the same in any command you add. Never copy the file whole, and
+never show it whole.
+
 ## 2. In a site of your own, on your own machine
 
 This needs a site you can run locally: a clone of
@@ -43,8 +60,24 @@ or your own site made from it, set up as its README says.
 Make the site's list of bots from the key, without showing it:
 
 ```
-sed 's/^WWWAD_BOT_KEY=/Echo: /' ~/.config/wwwad/echo-bot.env > ~/.config/wwwad/bots.txt
+sed -n 's/^WWWAD_BOT_KEY=/Echo: /p' ~/.config/wwwad/echo-bot.env > ~/.config/wwwad/bots.txt
 chmod 600 ~/.config/wwwad/bots.txt
+```
+
+That writes the list afresh, with this bot alone in it. **If you
+already have a list with other bots in it, add to it instead**, or
+they are shut out:
+
+```
+{ echo; sed -n 's/^WWWAD_BOT_KEY=/Echo: /p' ~/.config/wwwad/echo-bot.env; } >> ~/.config/wwwad/bots.txt
+```
+
+(The empty line first is in case the list's last line was never
+ended; the server passes over empty lines.) A bot should be in the
+list once. This shows the names in it, and no keys:
+
+```
+sed -n 's/^\([^#:][^:]*\):.*/\1/p' ~/.config/wwwad/bots.txt
 ```
 
 In the site's folder, run the site with that list:
@@ -77,21 +110,80 @@ that, use `npm run talk`.
 If it prints `connected, but the server does not know this bot`, the
 site was not started with the list, or the list's key is not the bot's.
 
+**All of that is on one machine.** A site run this way listens only to
+its own machine, so a bot started on another is refused the
+connection. To try the bot from a second machine of your own, either:
+
+- start the site so that it listens to the network, and give the bot
+  the address of the site's machine in `--url`
+  (`ws://<its address>:8780/ws`):
+
+  ```
+  WWWAD_ALLOWED_BOTS=$HOME/.config/wwwad/bots.txt npm run serve -- --host 0.0.0.0
+  ```
+
+  This is what was run on 17 December 2026. The key then crosses the
+  network unprotected, as `ws://` protects nothing: do it only on a
+  network you trust, with a key made for trying things and not one
+  that a real site has listed.
+- or leave the site as it is and carry its port to the bot's machine
+  with an SSH tunnel, started there, with the bot's `--url` still
+  `ws://localhost:8780/ws`. Not run:
+
+  ```
+  ssh -N -L 8780:localhost:8780 <the site's machine>
+  ```
+
+Either way your browser stays on the site's machine, at
+`http://localhost:8780/`: that is the address sign-in for development
+is set up for, and it need not change for the bot's sake.
+
 ## 3. In a site on the web, from a terminal
 
-The site's owner must list the bot first. If that is you, add the line
-to the site's list of bots on its machine (the site's deploy guide has
-a "Bots" section). If it is someone else, ask them: say what the bot
-does and where you would like it to stand. They choose its name. Then
-either they make a key and send it to you, or you send them yours.
-Either way it travels once, privately, between the two of you: not in
-an issue, not in a repository, and not through a coding agent.
+The site's owner must list the bot first: its name and its key, on the
+site's server. That is the whole of what a site does for a bot.
+Nothing in the site's code changes, and it is not rebuilt.
 
-To see your key so that you can send it, in your own terminal:
+If the owner is someone else, ask them: say what the bot does and
+where you would like it to stand. They choose its name. Then either
+they make a key and send it to you, or you send them yours. Either way
+it travels once, privately, between the two of you: not in an issue,
+not in a repository, and not through a coding agent.
+
+To see your key so that you can send it, in your own terminal. This
+shows the bot's key and nothing else the file may hold:
 
 ```
-cat ~/.config/wwwad/echo-bot.env
+sed -n 's/^WWWAD_BOT_KEY=//p' ~/.config/wwwad/echo-bot.env
 ```
+
+If the owner is you, there are two cases, on the site's machine:
+
+- **The site has no list of bots yet.** Its deploy guide has a "Bots"
+  section that makes one and names it in the site's settings. That
+  takes one restart of the site, and it is the only restart bots ever
+  cost it.
+- **The site has a list.** Add a line to it and the server reads the
+  list again by itself: no restart. The key at a prompt that does not
+  show it, in a block of its own:
+
+  ```
+  read -rs -p "The bot's key: " KEY && echo
+  ```
+
+  then the line, with the list's real name and the bot's:
+
+  ```
+  printf '\n%s\n' "Echo: $KEY" | sudo tee -a /etc/wwwad/courtyard-bots.txt > /dev/null
+  unset KEY
+  ```
+
+  It adds to the list and leaves the bots already in it alone. The
+  names in the list, without their keys:
+
+  ```
+  sudo sed -n 's/^\([^#:][^:]*\):.*/\1/p' /etc/wwwad/courtyard-bots.txt
+  ```
 
 If they send you one, put it in that file in place of yours, as
 `WWWAD_BOT_KEY=<the key>` on one line, with an editor.
@@ -146,11 +238,38 @@ address and where the bot stands. Then:
 sudo cp /opt/echo-bot/deploy/bot.service /etc/systemd/system/echo-bot.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now echo-bot
-sudo journalctl -u echo-bot -n 5
 ```
 
-The log should say that the bot is standing at its spot. To update it
-later:
+Give it a few seconds to connect, then read its log. (`systemctl`
+comes back as soon as the bot has been started, before it has reached
+the site.)
+
+```
+sudo journalctl -u echo-bot -n 5 --no-pager
+```
+
+The log should say that the bot is standing at its spot. That line is
+what shows the site let it in. A service that is running proves less:
+the bot may be connected and unknown to the site, or still trying.
+
+**A bot that keeps something between runs** (a count of what it has
+spent on a model, say) has nowhere to write as the service file
+comes: it may read its own files and nothing else. Give it a folder by
+adding this to the `[Service]` part of `deploy/bot.service`:
+
+```
+StateDirectory=echo-bot
+```
+
+systemd then makes `/var/lib/echo-bot`, owned by the bot's user, and
+tells the bot where it is in the environment, as `STATE_DIRECTORY`.
+(That is from systemd's documentation; the bot of 17 December 2026
+kept its count this way.) Afterwards, check that the file is really
+being written, and not only that the bot joined: one that cannot
+record what it spends may go on giving its scripted answers with
+nothing in the log to say why.
+
+To update it later:
 
 ```
 sudo -u wwwad -H bash -c "cd /opt/echo-bot && git pull && npm ci --omit=dev"

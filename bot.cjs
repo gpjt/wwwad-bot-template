@@ -23,12 +23,14 @@
 //   - anything with its name in it, from someone within --hail metres: "Echo, hello".
 // It never answers another bot, or two bots would talk for ever, and it never says more than the server allows (one
 // line every two seconds or so; the rest wait their turn, and beyond a few they are dropped).
+// Answers are said in the order their lines were heard, however long each took to work out, and an answer for
+// someone who has left by the time it is ready is not said.
 // What it logs: that it arrived, and what went wrong. Never what anyone said, or who said it.
 
 const fs = require('node:fs');
 const { wwwadConnect, wwwadCleanText, wwwadCleanName, WWWAD_SAY_LENGTH } = require('wwwad-core/client/wwwad.js');
 const { walker, length } = require('./lib/route.cjs');
-const { answer } = require('./answer.cjs');
+const { answer, left } = require('./answer.cjs');
 
 // --- settings ---------------------------------------------------------------------------
 function settings(argv, env) {
@@ -49,8 +51,13 @@ function settings(argv, env) {
 }
 
 // --- was that said to the bot? ------------------------------------------------------------
-// Returns what answer.cjs is given, { text, from, named }, or null if the line was not said to the bot.
+// Returns what answer.cjs is given, { text, from, named, id }, or null if the line was not said to the bot.
 // `me` is { name, p }: the bot's name and where it is now. Kept apart from the network so that it can be tested by itself.
+// Two things it does not know, and where to teach it them if your bot needs them:
+//   - Walls. Distance is a straight line, so someone within --near on the other side of a wall is heard. A bot in a
+//     room can refuse anyone outside it: compare person.p with the room's edges here, before the distance.
+//   - Short names. A bot is called by its whole name, as the site's owner gave it: "Bert Shortmeasure", not "Bert".
+//     To answer to more, look for each of them where `name` is looked for below.
 function heard(me, person, text, o) {
   if (person.bot) return null;
   let said = wwwadCleanText(text, WWWAD_SAY_LENGTH);
@@ -60,30 +67,53 @@ function heard(me, person, text, o) {
   const far = Math.hypot(person.p[0] - me.p[0], person.p[1] - me.p[1], person.p[2] - me.p[2]);                  // height counts: someone on a floor above is not near
   if (!said || far > (named ? Math.max(o.hail, o.near) : o.near)) return null;
   if (named && found === 0) said = said.slice(name.length).replace(/^[\s,:;.!?-]+/, '');                       // "Echo, hi" is heard as "hi"
-  return { text: said, from: wwwadCleanName(person.appearance.name), named };
+  return { text: said, from: wwwadCleanName(person.appearance.name), named, id: person.id };
+}
+
+// --- what went wrong, for the log -----------------------------------------------------------
+// The log holds nothing anyone said, and an error from somewhere else may quote what it was sent: a model's service
+// can put a visitor's words in its message. So only the kind of error is logged: its class, and its code or HTTP
+// status if it has one. To read a whole message while working on answer.cjs, catch it there, knowing what it may hold.
+function kind(err) {
+  const word = (v, shape) => (typeof v === 'string' && shape.test(v) ? v : '');
+  const status = err && Number.isInteger(err.status) ? String(err.status) : '';
+  return [word(err && err.name, /^[A-Za-z]{1,40}$/) || 'error', word(err && err.code, /^[A-Za-z0-9_]{1,40}$/), status].filter(Boolean).join(' ');
 }
 
 // --- running ------------------------------------------------------------------------------
-// o is the settings. The tests pass their own log and clock, and their own answer in place of answer.cjs.
-function run(o, { log = console.log, now = () => Date.now(), reply = answer } = {}) {
+// o is the settings. The tests pass their own log and clock, their own answer and `left` in place of answer.cjs's,
+// and a shorter `patience`.
+function run(o, { log = console.log, now = () => Date.now(), reply = answer, gone = left, patience = 20000 } = {}) {
   const STEP_MS = 100;                                     // a walking bot moves ten times a second, which is as often as the client sends
   const SAY_EVERY_MS = 2200;                               // the server allows a line every two seconds
   const MOST_WAITING = 5;                                  // more answers than this, waiting or being worked out, are dropped and not saved up
   const STAND_S = 6;                                       // how long a walking bot stands facing someone it has answered
+  // `patience` is how long an answer may take, in milliseconds. One that takes longer is given up, so that it does not
+  // hold up the answers behind it. Whatever was working it out is not stopped by this: give that a time limit of its own.
   const route = o.route ? JSON.parse(fs.readFileSync(o.route, 'utf8')) : null;
   const feet = route ? walker(route) : null;               // null for a bot that stands
   const where = () => (feet ? feet.p : o.at), facing = () => (feet ? feet.yaw : o.yaw);
   const net = wwwadConnect({ url: o.url, headers: { Authorization: 'Bearer ' + o.key }, firstTries: Infinity });       // keep trying for ever: the site may start after the bot does
-  const waiting = [];
-  let name = null, lastSaid = 0, lastStep = now(), sayTimer = null, working = 0, closing = false;
+  let waiting = [];                                        // one for each line heard and not yet answered, oldest first: { person, said }.
+                                                           // `said` is undefined while the answer is being worked out, then the answer, or '' for none
+  let name = null, lastSaid = 0, lastStep = now(), sayTimer = null, closing = false;
 
-  function sayNext() {                                     // say the answer that has waited longest, if the server would take it now
+  function sayNext() {                                     // say the answer that has waited longest, if it is ready and the server would take it now
     sayTimer = null;
-    if (!waiting.length || net.state !== 'present') { waiting.length = 0; return; }
+    if (net.state !== 'present') { waiting = []; return; }
+    while (waiting.length && waiting[0].said === '') waiting.shift();       // nothing to say to that one
+    if (!waiting.length || waiting[0].said === undefined) return;           // the oldest is still being worked out: this is called again when it is ready
     const wait = lastSaid + SAY_EVERY_MS - now();
     if (wait > 0) { sayTimer = setTimeout(sayNext, wait); return; }
-    net.say(waiting.shift()); lastSaid = now();
+    const { person, said } = waiting.shift();
+    if (feet) feet.hold(STAND_S, [person.p[0], person.p[2]]);               // stop and turn to whoever spoke
+    net.say(said); lastSaid = now();
     if (waiting.length) sayTimer = setTimeout(sayNext, SAY_EVERY_MS);
+  }
+  function inTime(work) {                                  // what `work` comes to, or an error if that takes longer than `patience`
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('the answer took too long'), { name: 'TookTooLong' })), patience); });
+    return Promise.race([work, late]).finally(() => clearTimeout(timer));
   }
 
   const walkTimer = feet && setInterval(() => {            // walk on by however long it has been, and tell the server where the bot is now
@@ -103,20 +133,22 @@ function run(o, { log = console.log, now = () => Date.now(), reply = answer } = 
   net.on('say', async ({ person, text, mine }) => {
     if (mine || name === null || net.state !== 'present') return;
     const line = heard({ name, p: where() }, person, text, o);
-    if (line === null || waiting.length + working >= MOST_WAITING) return;
+    if (line === null || waiting.length >= MOST_WAITING) return;
+    const slot = { person, said: undefined };              // its place in the queue is kept from now, so that answers come out in the order the lines went in
+    waiting.push(slot);
     let said = null;
-    working++;
-    try { said = await reply({ ...line, name }); } catch (err) { log('could not work out an answer: ' + err.message); }
-    working--;
-    said = wwwadCleanText(said === null || said === undefined ? '' : String(said), WWWAD_SAY_LENGTH).slice(0, WWWAD_SAY_LENGTH);
-    if (!said || net.state !== 'present') return;
-    if (feet) feet.hold(STAND_S, [person.p[0], person.p[2]]);      // stop and turn to whoever spoke
-    waiting.push(said);
+    try { said = await inTime(Promise.resolve().then(() => reply({ ...line, name }))); } catch (err) { log('could not work out an answer: ' + kind(err)); }
+    slot.said = wwwadCleanText(said === null || said === undefined ? '' : String(said), WWWAD_SAY_LENGTH).slice(0, WWWAD_SAY_LENGTH);
+    if (!sayTimer) sayNext();                              // if they have left meanwhile, `slot` is no longer in the queue and nothing is said
+  });
+  net.on('leave', (person) => {                            // someone left, or (for everyone at once) the connection dropped
+    waiting = waiting.filter((w) => w.person.id !== person.id);            // nothing is said to someone who is not there to hear it
     if (!sayTimer) sayNext();
+    if (gone) gone(person.id);                             // answer.cjs may forget them: see `left` there
   });
   net.on('error', ({ code, message }) => log('the server said: ' + code + ' (' + message + ')'));
   net.on('status', ({ state }) => { if (state === 'closed' && !closing) log('not connected; trying again. If this goes on, check the address and the key.'); });
-  return { close() { closing = true; clearInterval(walkTimer); clearTimeout(sayTimer); net.close(); }, net, feet };
+  return { close() { closing = true; clearInterval(walkTimer); clearTimeout(sayTimer); net.close(); }, net, feet, get busy() { return waiting.length > 0; } };      // busy: it has heard something it has not yet answered
 }
 
 if (require.main === module) {
@@ -125,4 +157,4 @@ if (require.main === module) {
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { bot.close(); process.exit(0); });
 }
 
-module.exports = { settings, heard, run };
+module.exports = { settings, heard, kind, run };
